@@ -85,22 +85,28 @@ export const searchAfter = async (
 			let exportData = JSON.parse(res);
 			const lastObject = exportData[exportData.length - 1];
 			exportData = exportData.map(value => {
-				const item = Object.assign(value._source);
+				const item = Object.assign({}, value._source);
 				item._id = value._id;
 				return item;
 			});
 
-			return {
-				data: exportData,
-				searchAfter:
+			let nextSearchAfter;
+			if (lastObject) {
+				nextSearchAfter =
 					version === 5
 						? `${lastObject._type}#${lastObject._id}`
-						: lastObject.sort,
+						: lastObject.sort;
+			}
+
+			return {
+				data: exportData,
+				searchAfter: nextSearchAfter,
 			};
 		}
 
 		return res;
 	} catch (e) {
+		jsonData = [];
 		console.error('SEARCH ERROR', e);
 		return e;
 	}
@@ -116,30 +122,38 @@ const getSearchAfterData = async (
 	searchAfterData,
 	data,
 ) => {
-	const { hits } = data;
+	const { hits } = data || {};
 	let str = null;
 	/**
 	 * Checking if the current length is less than chunk total, recursive call searchAfter
 	 */
-	if (hits && jsonData.length < chunkInfo.total) {
+	if (hits && Array.isArray(hits.hits) && jsonData.length < chunkInfo.total) {
 		const { hits: totalhits, total } = hits;
-		jsonData = jsonData.concat(totalhits);
-		const lastObject = totalhits[totalhits.length - 1];
-		let nextSearchData;
-		if (version === 5) {
-			nextSearchData = `${lastObject._type}#${lastObject._id}`;
-		} else {
-			nextSearchData = lastObject.sort;
+		const totalCount =
+			typeof total === 'object' && total !== null ? total.value : total;
+		if (totalhits.length > 0) {
+			jsonData = jsonData.concat(totalhits);
+			const lastObject = totalhits[totalhits.length - 1];
+			const reachedEnd =
+				jsonData.length >= chunkInfo.total ||
+				(typeof totalCount === 'number' &&
+					jsonData.length >= totalCount);
+			if (!reachedEnd) {
+				const nextSearchData =
+					version === 5
+						? `${lastObject._type}#${lastObject._id}`
+						: lastObject.sort;
+				return searchAfter(
+					app,
+					types,
+					url,
+					version,
+					query,
+					chunkInfo,
+					nextSearchData,
+				);
+			}
 		}
-		return searchAfter(
-			app,
-			types,
-			url,
-			version,
-			query,
-			chunkInfo,
-			totalhits.length === total ? '' : nextSearchData,
-		);
 	}
 
 	str = JSON.stringify(jsonData, null, 4);
