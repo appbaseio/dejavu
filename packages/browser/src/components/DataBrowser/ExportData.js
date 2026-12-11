@@ -117,7 +117,10 @@ class ExportData extends Component<Props, State> {
 			applyCurrentQuery,
 		} = this.state;
 
-		const exportQuery = applyCurrentQuery ? { query: query.query } : null;
+		const exportQuery =
+			applyCurrentQuery && query && query.query
+				? { query: query.query }
+				: null;
 		try {
 			const { data, searchAfter } = await exportData(
 				selectedIndex,
@@ -141,7 +144,7 @@ class ExportData extends Component<Props, State> {
 				selectedChunk: hasNextChunk
 					? chunkList[currentIndex + 1]
 					: chunkList[0],
-				searchAfterData: hasNextChunk ? `${searchAfter}` : '',
+				searchAfterData: hasNextChunk ? searchAfter : '',
 			});
 
 			return data;
@@ -207,11 +210,13 @@ class ExportData extends Component<Props, State> {
 			applyCurrentQuery,
 		} = this.state;
 		const { visibleColumns } = this.props;
-		visibleColumns.push('_id');
+		const fields = visibleColumns.includes('_id')
+			? visibleColumns
+			: [...visibleColumns, '_id'];
 		const res = await this.fetchData();
 		const flattenData = res.map(item => flatten(item));
 		const newData = unparse({
-			fields: visibleColumns,
+			fields,
 			data: flattenData,
 		});
 		const file = new File(
