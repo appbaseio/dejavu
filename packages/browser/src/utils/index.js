@@ -94,6 +94,7 @@ const getOnlySource = data => {
 		_type,
 		_score,
 		_click_id, // eslint-disable-line
+		_ignored,
 		highlight,
 		sort,
 		...others
